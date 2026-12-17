@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="te">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PaniMitra · పని మిత్ర</title>
+<meta name="theme-color" content="#0b6b4a">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{--bg:#f4f7f5;--card:#fff;--fg:#14261e;--mut:#54685d;--line:#d3e0d8;--acc:#0b6b4a;--on:#fff;--warn:#a84e00}
+:root[data-theme=dark]{--bg:#0f1a15;--card:#18261f;--fg:#e6f0ea;--mut:#9db3a7;--line:#2e4439;--acc:#4cc596;--on:#06231a;--warn:#ffb266;color-scheme:dark}
+*{box-sizing:border-box}html{font-size:17px}html.big{font-size:21px}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;line-height:1.5}
+header,main{max-width:600px;margin:auto;padding:12px 16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+h1{font-size:1.4rem;margin:0;color:var(--acc)}h2{font-size:1.2rem;margin:16px 0 4px}p{margin:4px 0}.mut{color:var(--mut)}
+button,input,select,a.btn{font:inherit;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:8px 14px;max-width:100%}
+button,a.btn{cursor:pointer;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.go{background:var(--acc);color:var(--on);border-color:var(--acc)}
+header button{min-height:38px;padding:4px 10px}header .on{background:var(--acc);color:var(--on)}
+form{display:grid;gap:12px}label{display:grid;gap:4px;font-weight:600}input,select{width:100%;font-weight:400}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px;display:grid;gap:8px}
+.card.alert{border:3px solid var(--warn)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{flex-direction:column;min-height:96px;font-size:1rem;text-align:center}.tile b{font-size:2rem}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--card)}.chips input{width:auto;min-height:0}
+.map{height:220px;border-radius:12px;z-index:0}
+#msg{position:fixed;left:16px;right:16px;bottom:16px;max-width:568px;margin:auto;background:var(--fg);color:var(--bg);padding:12px;border-radius:12px;text-align:center;z-index:1000}
+</style>
+</head>
+<body>
+<header><h1 id="brand"></h1><div><button id="en">English</button> <button id="te">తెలుగు</button> <button id="gear" aria-label="Settings">⚙️</button></div></header>
+<main id="app"></main>
+<div id="msg" role="status" hidden></div>
+<script>
+const D={
+brand:['PaniMitra','పని మిత్ర'],tag:['Local workers in Eluru','ఏలూరులో పనివాళ్ళు'],need:['I need a worker','నాకు పనివాడు కావాలి'],am:['I am a worker','నేను పనివాడిని'],
+s0:['House cleaning','ఇల్లు శుభ్రం'],s1:['Construction','నిర్మాణ పని'],s2:['Load lifting','బరువులు ఎత్తడం'],s3:['Garden cleaning','తోట శుభ్రం'],
+m:['Morning','ఉదయం'],a:['Afternoon','మధ్యాహ్నం'],e:['Evening','సాయంత్రం'],days:['Sun,Mon,Tue,Wed,Thu,Fri,Sat','ఆది,సోమ,మంగళ,బుధ,గురు,శుక్ర,శని'],
+fix:['Pin not exactly on your house? Tap the correct spot on the map.','పిన్ మీ ఇంటి మీద సరిగ్గా లేదా? మ్యాప్‌లో సరైన చోట నొక్కండి.'],note:['About the work (optional), e.g. 2 rooms','పని వివరాలు (ఇష్టమైతే), ఉదా: 2 గదులు'],total:['Jobs done','పూర్తి చేసిన పనులు'],rate:['How was the work? Give stars','పని ఎలా ఉంది? స్టార్స్ ఇవ్వండి'],again:['Book again','మళ్ళీ బుక్ చేయండి'],sos:['Emergency: call 112','అత్యవసరం: 112 కి కాల్'],kind:['Work needed','కావాల్సిన పని'],date:['Date','తేదీ'],time:['Time','సమయం'],name:['Name','పేరు'],mobile:['Mobile number','మొబైల్ నంబర్'],area:['Area','ప్రాంతం'],address:['Full address','పూర్తి చిరునామా'],
+myloc:['📍 Add my location','📍 నా లొకేషన్ పెట్టు'],locok:['✅ Location added','✅ లొకేషన్ పెట్టారు'],locfail:['Could not get location. Allow location permission.','లొకేషన్ రాలేదు. పర్మిషన్ ఇవ్వండి.'],
+free:['workers free','మంది ఖాళీగా ఉన్నారు'],none:['No workers free. Try another time.','ఎవరూ ఖాళీగా లేరు. వేరే సమయం చూడండి.'],book:['Book now','బుక్ చేయండి'],back:['← Back','← వెనక్కి'],
+mine:['My bookings','నా బుకింగ్స్'],waiting:['⏳ Waiting for a worker','⏳ పనివాడి కోసం చూస్తున్నాం'],accepted:['✅ Worker accepted','✅ పనివాడు ఒప్పుకున్నారు'],completed:['Work completed','పని పూర్తయింది'],cancelled:['Cancelled','రద్దు అయింది'],expired:['No worker accepted in time','సమయానికి ఎవరూ ఒప్పుకోలేదు'],
+call:['📞 Call','📞 కాల్'],dir:['🧭 Directions','🧭 దారి చూపు'],cancel:['Cancel booking','బుకింగ్ రద్దు'],sure:['Tap again to confirm','నిర్ధారించడానికి మళ్ళీ నొక్కండి'],wloc:['Green: your place. Orange: worker (updates while the worker has the app open).','ఆకుపచ్చ: మీ స్థలం. నారింజ: పనివాడు (అతను యాప్ తెరిచి ఉంచినప్పుడు మారుతుంది).'],
+register:['Register','నమోదు'],login:['Login','లాగిన్'],pin:['PIN (4 to 6 digits)','PIN (4 నుంచి 6 అంకెలు)'],svc:['Your work','మీ పని'],price:['Price per job (₹)','ఒక పనికి ధర (₹)'],wdays:['Days you can work','పని చేసే రోజులు'],wslots:['Times you can work','పని చేసే సమయాలు'],
+have:['Already registered? Login','ముందే నమోదు అయ్యారా? లాగిన్'],new:['New worker? Register','కొత్తవారా? నమోదు చేయండి'],
+pending:['Your account is waiting for approval. You will get work after that.','మీ ఖాతా ఆమోదం కోసం వేచి ఉంది. ఆ తర్వాత పని వస్తుంది.'],
+on:['🟢 Ready for work (tap to stop)','🟢 పనికి సిద్ధం (ఆపడానికి నొక్కండి)'],off:['🔴 Not working (tap to start)','🔴 ఇప్పుడు పని వద్దు (మొదలుపెట్టడానికి నొక్కండి)'],
+alerts:['🔔 Turn on phone alerts','🔔 ఫోన్ అలర్ట్స్ ఆన్ చేయండి'],alerton:['Alerts are on','అలర్ట్స్ ఆన్ అయ్యాయి'],alertno:['Alerts not allowed on this phone. Keep the app open.','ఈ ఫోన్‌లో అలర్ట్స్ రావు. యాప్ తెరిచి ఉంచండి.'],
+newjob:['New work!','కొత్త పని!'],acc:['✅ Accept','✅ ఒప్పుకుంటా'],skip:['✖ Skip','✖ వద్దు'],nojob:['No new work now. Keep the app open.','ఇప్పుడు కొత్త పని లేదు.'],myjobs:['My jobs','నా పనులు'],done:['Work finished','పని అయిపోయింది'],km:['km away','కి.మీ దూరం'],
+settings:['Settings','సెట్టింగ్స్'],text:['Bigger letters','పెద్ద అక్షరాలు'],dark:['Dark screen','నలుపు స్క్రీన్'],save:['Save','సేవ్'],saved:['Saved','సేవ్ అయింది'],oldpin:['Old PIN','పాత PIN'],newpin:['New PIN','కొత్త PIN'],changepin:['Change PIN','PIN మార్చండి'],logout:['Logout','లాగౌట్'],forget:['Remove my saved details','నా వివరాలు తీసేయండి'],help:['Forgot your PIN or need help? Contact the PaniMitra owner.','PIN మర్చిపోయారా, సహాయం కావాలా? పని మిత్ర నిర్వాహకుడిని సంప్రదించండి.'],
+admin:['Admin: approve workers','అడ్మిన్: పనివాళ్ళ ఆమోదం'],apin:['Admin PIN','అడ్మిన్ PIN'],open:['Open','తెరవండి'],approve:['Approve','ఆమోదించు'],block:['Remove approval','ఆమోదం తీసేయి'],
+wrong:['Wrong mobile number or PIN','మొబైల్ నంబర్ లేదా PIN తప్పు'],exists:['This number is already registered. Please login.','ఈ నంబర్ ముందే నమోదు అయింది. లాగిన్ అవ్వండి.'],locked:['Too many tries. Wait 15 minutes.','చాలా సార్లు ప్రయత్నించారు. 15 నిమిషాలు ఆగండి.'],taken:['Another worker already took it','వేరే పనివాడు తీసుకున్నారు'],noadmin:['Admin PIN is not set up yet','అడ్మిన్ PIN ఇంకా పెట్టలేదు'],toomany:['You already have 3 waiting bookings','ఇప్పటికే 3 బుకింగ్స్ వేచి ఉన్నాయి'],err:['Something went wrong. Check the details and try again.','ఏదో తప్పు జరిగింది. వివరాలు చూసి మళ్ళీ ప్రయత్నించండి.']};
+const ICON=['🧹','🧱','📦','🌿'],$=s=>document.querySelector(s),app=$('#app');
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let lang=get('lang',1),view='',timer=0,busy=false,maps=[],loc=null,book={service:0},admPin='',last='',watch=null,sent=0;
+const t=k=>(D[k]||D.err)[lang];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const slot=s=>t(s),dayStr=n=>new Date(Date.now()+19800e3+n*864e5).toISOString().slice(0,10);
+function toast(m){const e=$('#msg');e.textContent=m;e.hidden=false;clearTimeout(e.t);e.t=setTimeout(()=>e.hidden=true,3500)}
+async function api(op,data={}){
+  const r=await fetch('/api',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...data,op})});
+  const j=await r.json().catch(()=>({error:'err'}));if(!r.ok){const e=new Error(j.error);e.code=j.error;throw e}return j}
+const act=async fn=>{try{await fn()}catch(e){toast(t(e.code))}};
+const where=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lng:p.coords.longitude}),no,{enableHighAccuracy:true,timeout:15000}):no());
+const dirLink=l=>`<a class="btn go" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${+l.lat},${+l.lng}">${t('dir')}</a>`;
+function drawMap(el,points){if(!window.L||!el||!points.length)return;const m=L.map(el);maps.push(m);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
+  points.forEach(p=>L.circleMarker([p.lat,p.lng],{radius:10,color:p.c,fillOpacity:.8}).addTo(m));
+  m.fitBounds(points.map(p=>[p.lat,p.lng]),{maxZoom:15,padding:[30,30]})}
+function paint(html){maps.forEach(m=>m.remove());maps=[];app.innerHTML=html}
+function go(v){view=v;last='';clearInterval(timer);scrollTo(0,0);render();
+  if(['worker','mine'].includes(v))timer=setInterval(()=>{if(!document.hidden)render()},8000)}
+const on=(sel,fn,ev='click')=>app.querySelectorAll(sel).forEach(e=>e.addEventListener(ev,x=>{x.preventDefault();fn(e)}));
+const confirmTap=(sel,fn)=>on(sel,b=>{if(b.dataset.ok)return fn(b);b.dataset.ok=1;b.textContent=t('sure')});
+const back=()=>`<button data-home>${t('back')}</button>`;
+const checks=(name,values,labels,chosen)=>`<div class="chips">${values.map((v,i)=>`<label><input type="checkbox" name="${name}" value="${v}" ${chosen.includes(v)?'checked':''}>${labels[i]}</label>`).join('')}</div>`;
+const field=(n,label,val='',extra='')=>`<label>${label}<input name="${n}" value="${esc(val)}" required ${extra}></label>`;
+const tel='inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10"',pinA='type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6"';
+const workerFields=w=>`${field('name',t('name'),w.name,'maxlength="50"')}${field('area',t('area'),w.area,'maxlength="60"')}
+<label>${t('svc')}<select name="service">${[0,1,2,3].map(i=>`<option value="${i}" ${w.service===i?'selected':''}>${ICON[i]} ${t('s'+i)}</option>`).join('')}</select></label>
+${field('price',t('price'),w.price,'type="number" min="100" max="10000"')}
+<p><b>${t('wdays')}</b></p>${checks('days',[0,1,2,3,4,5,6],t('days').split(','),w.days||[0,1,2,3,4,5,6])}
+<p><b>${t('wslots')}</b></p>${checks('slots',['m','a','e'],['m','a','e'].map(slot),w.slots||['m','a','e'])}`;
+const formData=f=>{const d=new FormData(f),o=Object.fromEntries(d);o.days=d.getAll('days').map(Number);o.slots=d.getAll('slots');return o};
+
+async function render(){
+  if(busy)return;busy=true;const v=view;
+  document.documentElement.lang=lang?'te':'en';$('#brand').textContent=t('brand');$('#en').className=lang?'':'on';$('#te').className=lang?'on':'';
+  try{await screens[v]()}catch(e){toast(t(e.code))}
+  busy=false;if(v!==view)return render();
+  on('[data-home]',()=>go('home'));
+}
+const safety=()=>`<a class="btn" href="tel:112">🆘 ${t('sos')}</a>`;
+const screens={
+home(){paint(`<h2>${t('tag')}</h2><div class="grid">${[0,1,2,3].map(i=>`<button class="tile" data-s="${i}"><b>${ICON[i]}</b>${t('s'+i)}</button>`).join('')}</div>
+<div class="card"><button class="go" data-b>${t('need')}</button><button data-w>👷 ${t('am')}</button>${get('bookings',[]).length?`<button data-m>📋 ${t('mine')}</button>`:''}</div>`);
+  on('[data-s]',e=>{book.service=+e.dataset.s;go('book')});on('[data-b]',()=>go('book'));on('[data-w]',()=>go('worker'));on('[data-m]',()=>go('mine'))},
+async book(){const c={...get('me',{}),date:dayStr(1),slot:'m',...book};
+  paint(`${back()}<form class="card" id="f">
+<label>${t('kind')}<select name="service">${[0,1,2,3].map(i=>`<option value="${i}" ${c.service===i?'selected':''}>${ICON[i]} ${t('s'+i)}</option>`).join('')}</select></label>
+<label>${t('date')}<input type="date" name="date" value="${c.date}" min="${dayStr(0)}" max="${dayStr(30)}" required></label>
+<label>${t('time')}<select name="slot">${['m','a','e'].map(s=>`<option value="${s}" ${c.slot===s?'selected':''}>${slot(s)}</option>`).join('')}</select></label>
+<p id="av" class="mut"></p>
+${field('name',t('name'),c.name,'maxlength="50"')}${field('mobile',t('mobile'),c.mobile,tel)}${field('area',t('area'),c.area,'maxlength="60"')}${field('address',t('address'),c.address,'maxlength="200"')}
+<label>${t('note')}<input name="note" value="${esc(c.note||'')}" maxlength="200"></label>
+<button type="button" id="gl">${t(loc?'locok':'myloc')}</button><div class="map" id="mp" ${loc?'':'hidden'}></div><p id="fix" class="mut" hidden>${t('fix')}</p>
+<button class="go">${t('book')}</button></form>`);
+  const f=$('#f'),keep=()=>{book={...formData(f),service:+f.service.value};delete book.days;delete book.slots};
+  const avail=()=>act(async()=>{keep();const r=await api('avail',book);$('#av').textContent=r.count?`${r.count} ${t('free')} · ₹${r.min}${r.max>r.min?' – ₹'+r.max:''}`:t('none')});
+  const showLoc=()=>{if(!loc||!window.L)return;$('#mp').hidden=false;$('#fix').hidden=false;const m=L.map($('#mp'));maps.push(m);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);m.setView([loc.lat,loc.lng],17);
+    const pin=L.marker([loc.lat,loc.lng],{draggable:true}).addTo(m),move=ll=>{pin.setLatLng(ll);loc={lat:ll.lat,lng:ll.lng}};
+    pin.on('dragend',()=>move(pin.getLatLng()));m.on('click',e=>move(e.latlng))};
+  f.addEventListener('input',keep);[f.service,f.date,f.slot].forEach(e=>e.addEventListener('change',avail));
+  $('#gl').onclick=async()=>{try{loc=await where();$('#gl').textContent=t('locok');maps.forEach(m=>m.remove());maps=[];showLoc()}catch(e){toast(t('locfail'))}};
+  on('#f',()=>act(async()=>{keep();const r=await api('book',{...book,loc});
+    set('me',{name:book.name,mobile:book.mobile,area:book.area,address:book.address});set('bookings',[r,...get('bookings',[])].slice(0,10));book={service:0};loc=null;go('mine')}),'submit');
+  showLoc();await avail()},
+async mine(){const rows=await Promise.all(get('bookings',[]).map(k=>api('status',k).then(s=>({...s,...k})).catch(()=>null)));
+  if(view!=='mine')return;const key=JSON.stringify(rows)+lang;if(key===last)return;last=key;
+  paint(`${back()}<h2>${t('mine')}</h2>${rows.map((r,i)=>r?`<div class="card"><b>${ICON[r.service]} ${t('s'+r.service)} · ${r.date} · ${slot(r.slot)}</b><p>${t(r.status)}</p>
+${r.worker?`<p><b>${esc(r.worker.name)}</b> · ₹${r.worker.price}${r.worker.rating?` · ⭐ ${r.worker.rating}`:''}</p>${safety()}<a class="btn go" href="tel:${esc(r.worker.mobile)}">${t('call')} ${esc(r.worker.mobile)}</a>${r.loc||r.worker.loc?`<div class="map" data-i="${i}"></div><p class="mut">${t('wloc')}</p>`:''}`:''}
+${r.status==='completed'?(r.stars?`<p>${'⭐'.repeat(r.stars)}</p>`:`<p>${t('rate')}</p><div class="row">${[1,2,3,4,5].map(n=>`<button data-r="${i}" data-n="${n}">${n}⭐</button>`).join('')}</div>`):''}
+${['completed','cancelled','expired'].includes(r.status)?`<button data-again="${r.service}">🔁 ${t('again')}</button>`:''}
+${['waiting','accepted'].includes(r.status)?`<button data-c="${i}">${t('cancel')}</button>`:''}</div>`:'').join('')}`);
+  app.querySelectorAll('.map').forEach(el=>{const r=rows[el.dataset.i];drawMap(el,[r.loc&&{...r.loc,c:'#0b6b4a'},r.worker.loc&&{...r.worker.loc,c:'#e06c00'}].filter(Boolean))});
+  on('[data-r]',b=>act(async()=>{await api('rate',{...rows[b.dataset.r],stars:+b.dataset.n});render()}));on('[data-again]',b=>{book={service:+b.dataset.again};go('book')});
+  confirmTap('[data-c]',b=>act(async()=>{await api('cancel',rows[b.dataset.c]);render()}))},
+async worker(){const r=await api('me');if(view!=='worker')return;
+  if(!r.worker){stopWatch();return go(get('isWorker')?'login':'register')}
+  set('isWorker',true);const w=r.worker;share(r.jobs.length>0);
+  const key=JSON.stringify(r)+lang;if(key===last)return;
+  if(r.alerts.length&&navigator.vibrate)navigator.vibrate([200,100,200]);last=key;
+  paint(`<h2>👷 ${esc(w.name)} · ${t('s'+w.service)}</h2>${w.verified?'':`<div class="card alert">${t('pending')}</div>`}
+<div class="card"><p>✅ ${t('total')}: <b>${r.stats.jobs}</b> · ₹<b>${r.stats.earned}</b>${r.stats.rating?` · ⭐ ${r.stats.rating}`:''}</p></div>
+<div class="card"><button class="${w.active?'go':''}" id="act">${t(w.active?'on':'off')}</button><button id="al">${t('alerts')}</button></div>
+${r.alerts.map(a=>`<div class="card alert"><b>🔔 ${t('newjob')}</b><p>${ICON[a.service]} ${t('s'+a.service)} · ${a.date} · ${slot(a.slot)} · ₹${w.price}</p>${a.note?`<p>📝 ${esc(a.note)}</p>`:''}<p>📍 ${esc(a.area)}${a.km!=null?` · ${a.km} ${t('km')}`:''}</p><div class="row"><button class="go" data-a="${a.id}">${t('acc')}</button><button data-k="${a.id}">${t('skip')}</button></div></div>`).join('')||`<p class="mut">${t('nojob')}</p>`}
+${r.jobs.length?`<h2>${t('myjobs')}</h2>`:''}${r.jobs.map((j,i)=>`<div class="card"><b>${ICON[j.service]} ${t('s'+j.service)} · ${j.date} · ${slot(j.slot)} · ₹${j.price}</b><p>${esc(j.name)}<br>${esc(j.address)}, ${esc(j.area)}${j.note?`<br>📝 ${esc(j.note)}`:''}</p>${safety()}
+<div class="row"><a class="btn" href="tel:${esc(j.mobile)}">${t('call')} ${esc(j.mobile)}</a>${j.loc?dirLink(j.loc):''}</div>${j.loc?`<div class="map" data-i="${i}"></div>`:''}<button data-d="${j.id}">${t('done')}</button></div>`).join('')}`);
+  app.querySelectorAll('.map').forEach(el=>drawMap(el,[{...r.jobs[el.dataset.i].loc,c:'#0b6b4a'}]));
+  const run=(op,data)=>act(async()=>{try{await api(op,data)}finally{last='';await new Promise(s=>setTimeout(s));render()}});
+  $('#act').onclick=()=>run('update',{...w,active:!w.active});$('#al').onclick=()=>act(enableAlerts);
+  on('[data-a]',b=>{run('accept',{id:b.dataset.a});where().then(l=>api('location',{loc:l})).catch(()=>{})});
+  on('[data-k]',b=>run('skip',{id:b.dataset.k}));confirmTap('[data-d]',b=>run('done',{id:b.dataset.d}))},
+login(){paint(`${back()}<form class="card" id="f"><h2>${t('login')}</h2>${field('mobile',t('mobile'),'',tel)}${field('pin',t('pin'),'',pinA)}<button class="go">${t('login')}</button></form><p><button data-r>${t('new')}</button></p>`);
+  on('[data-r]',()=>go('register'));on('#f',f=>act(async()=>{await api('login',formData(f));set('isWorker',true);go('worker')}),'submit')},
+register(){paint(`${back()}<p><button data-l>${t('have')}</button></p><form class="card" id="f"><h2>${t('register')}</h2>${field('mobile',t('mobile'),'',tel)}${field('pin',t('pin'),'',pinA)}${workerFields({})}<button class="go">${t('register')}</button></form>`);
+  on('[data-l]',()=>go('login'));on('#f',f=>act(async()=>{await api('register',formData(f));set('isWorker',true);go('worker')}),'submit')},
+async settings(){const {worker:w}=await api('me');
+  paint(`${back()}<h2>⚙️ ${t('settings')}</h2><div class="card"><button id="big">🔠 ${t('text')} ${get('big')?'✓':''}</button><button id="dk">🌙 ${t('dark')} ${get('dark')?'✓':''}</button></div>
+${w?`<form class="card" id="pf">${workerFields(w)}<button class="go">${t('save')}</button></form>
+<form class="card" id="pn"><b>${t('changepin')}</b>${field('old',t('oldpin'),'',pinA)}${field('pin',t('newpin'),'',pinA)}<button>${t('changepin')}</button></form>
+<div class="card"><button id="al">${t('alerts')}</button><button id="out">${t('logout')}</button></div>`:`<div class="card"><button id="fg">${t('forget')}</button></div>`}
+<p class="mut">${t('help')}</p><p><button data-ad>${t('admin')}</button></p>`);
+  $('#big').onclick=()=>{set('big',!get('big'));look();render()};$('#dk').onclick=()=>{set('dark',!get('dark'));look();render()};
+  on('[data-ad]',()=>go('admin'));on('#fg',()=>{set('me',{});toast(t('saved'))});
+  on('#pf',f=>act(async()=>{await api('update',{...formData(f),active:w.active});toast(t('saved'))}),'submit');
+  on('#pn',f=>act(async()=>{await api('pin',formData(f));f.reset();toast(t('saved'))}),'submit');
+  if(w){$('#al').onclick=()=>act(enableAlerts);$('#out').onclick=()=>act(async()=>{await api('logout');stopWatch();go('home')})}},
+async admin(){let rows=null;if(admPin)rows=(await api('admin',{adminPin:admPin}).catch(e=>{admPin='';throw e})).workers;
+  paint(`${back()}<h2>${t('admin')}</h2>${rows?rows.map(w=>`<div class="card"><b>${w.verified?'✅':'⏳'} ${esc(w.name)}</b><p>${t('s'+w.service)} · ${esc(w.area)} · ₹${w.price}${w.rating?` · ⭐ ${w.rating}`:''}</p><a class="btn" href="tel:${esc(w.mobile)}">📞 ${esc(w.mobile)}</a><button data-v="${w.id}" data-x="${w.verified?'':1}">${t(w.verified?'block':'approve')}</button></div>`).join(''):`<form class="card" id="f">${field('p',t('apin'),'','type="password"')}<button class="go">${t('open')}</button></form>`}`);
+  on('#f',f=>{admPin=f.p.value;render()},'submit');on('[data-v]',b=>act(async()=>{await api('verify',{adminPin:admPin,id:b.dataset.v,value:!!b.dataset.x});render()}))}
+};
+// Worker's position is sent only while they have an accepted job and the app is open.
+function share(active){if(!active)return stopWatch();if(watch!=null||!navigator.geolocation)return;
+  watch=navigator.geolocation.watchPosition(p=>{if(Date.now()-sent<20000)return;sent=Date.now();api('location',{loc:{lat:p.coords.latitude,lng:p.coords.longitude}}).catch(()=>{})},()=>{},{enableHighAccuracy:true})}
+function stopWatch(){if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null}
+async function enableAlerts(){
+  if(!('serviceWorker'in navigator&&'PushManager'in window)||await Notification.requestPermission()!=='granted')return toast(t('alertno'));
+  const {key}=await api('vapid'),reg=await navigator.serviceWorker.ready;
+  const bytes=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+  const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+  await api('subscribe',{sub:sub.toJSON()});toast(t('alerton'))}
+function look(){document.documentElement.classList.toggle('big',!!get('big'));document.documentElement.dataset.theme=get('dark')?'dark':'light'}
+['en','te'].forEach((id,i)=>$('#'+id).onclick=()=>{lang=i;set('lang',i);last='';render()});
+$('#gear').onclick=()=>go('settings');
+if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+look();
+api('me').then(r=>go(r.worker?'worker':'home')).catch(()=>go('home'));
+</script>
+</body>
+</html>
